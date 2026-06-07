@@ -1,28 +1,28 @@
 # NLP_Final
 
-NLP course final project scaffold for a 24 game reasoning task. The project is organized around Qwen inference, verifier/reward scoring, CoT and Best-of-N baselines, TRL-based GRPO training, and evaluation visualization.
+本仓库是 NLP 课程大作业“基于强化学习的 24 点游戏求解”的代码框架。项目围绕 Qwen 推理、答案校验与 reward、CoT / Best-of-N baseline、基于 TRL 的 GRPO 训练，以及评估可视化组织代码。
 
-The main training path is Hugging Face TRL's `GRPOTrainer`. We only implement project-specific data processing, R1 prompts, answer extraction, rule-based rewards, baseline inference, and evaluation utilities.
+主训练路径使用 Hugging Face TRL 的 `GRPOTrainer`。本项目只实现与 24 点任务相关的数据处理、R1 prompt、答案抽取、规则 reward、baseline 推理和评估工具，不从零手写 GRPO / PPO / RLHF 训练框架。
 
-This repository may borrow engineering ideas from `huggingface/open-r1`, especially reward functions, R1-style prompt formatting, GRPO script organization, and lightweight evaluation design. It should not copy the whole `open-r1` repository or migrate unrelated large-scale data generation, complex benchmark harnesses, or distributed service configuration.
+本项目可以参考 `huggingface/open-r1` 的工程组织和 recipe，例如 reward function 组织方式、R1 风格输出格式、GRPO 脚本结构和轻量评估思路。但不要复制整个 `open-r1` 仓库，也不要迁移与本项目无关的大规模数据生成、复杂评测框架或分布式服务配置。
 
-## Repository Access
+## 仓库访问
 
-GitHub repository: <https://github.com/TillyEndless/NLP_Final>
+GitHub 仓库地址：<https://github.com/TillyEndless/NLP_Final>
 
-The repository is private. Team members need to provide their GitHub account email and be invited before they can access it.
+该仓库是私有仓库。组员需要提供自己的 GitHub 账号邮箱，收到邀请后才能访问。
 
-## Git Workflow
+## Git 协作流程
 
-Do not develop directly on `main`.
+不要直接在 `main` 分支开发。
 
-1. For first-time editing, pull the `main` branch locally to create your local repository.
-2. From `main`, switch to a new independent branch for your own work.
-3. Make all later commits on your own branch to avoid affecting other team members.
-4. Everyone's branches will be merged back into `main` by stage. When that happens, the team will be notified to pull the latest `main`.
-5. Never develop directly on `main`.
+1. 初次编辑时，先将 `main` 分支拉到本地，形成本地仓库。
+2. 在 `main` 的基础上，每个人切换到自己新建的独立分支。
+3. 之后所有提交都在自己的分支完成，避免影响其他人分支。
+4. 所有人的分支会按阶段重新整合到 `main` 分支，整合时会通知大家重新拉取。
+5. 不要直接在 `main` 分支开发。
 
-Initial setup:
+初次配置：
 
 ```bash
 git clone https://github.com/TillyEndless/NLP_Final.git
@@ -32,7 +32,7 @@ git pull origin main
 git checkout -b your_name_task_branch
 ```
 
-Later commits:
+后续提交：
 
 ```bash
 git add .
@@ -40,11 +40,11 @@ git commit -m "init project structure"
 git push origin your_name_task_branch
 ```
 
-## Environment
+## 环境配置
 
-Python 3.10+ is recommended.
+推荐使用 Python 3.10+。
 
-Conda setup:
+Conda 环境配置：
 
 ```bash
 conda create -n nlp-final python=3.11 -y
@@ -53,9 +53,9 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-If you plan to run GRPO training on a CUDA GPU, install the PyTorch build that matches the server CUDA version before installing or validating the rest of the dependencies. For CPU-only preprocessing and evaluation, the default `requirements.txt` installation is enough.
+如果需要在 CUDA GPU 上运行 GRPO 训练，请先根据服务器 CUDA 版本安装匹配的 PyTorch 版本，再安装或验证其余依赖。只运行 CPU 侧的数据处理、verifier、baseline 占位流程和评估时，直接安装 `requirements.txt` 即可。
 
-Virtualenv setup:
+Virtualenv 环境配置：
 
 ```bash
 python -m venv .venv
@@ -64,9 +64,9 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-The CPU-side data, verifier, baseline placeholder, and evaluation pipeline run without real Qwen weights. Real Qwen inference uses `transformers`; GRPO training uses `trl.GRPOTrainer`.
+CPU 侧的数据、verifier、baseline 占位流程和评估流水线不需要真实 Qwen 权重即可运行。真实 Qwen 推理使用 `transformers`；GRPO 训练使用 `trl.GRPOTrainer`。
 
-## Directory Structure
+## 仓库目录
 
 ```text
 NLP_Final/
@@ -81,6 +81,7 @@ NLP_Final/
 │   ├── raw/
 │   ├── processed/
 │   └── examples/
+├── docs/
 ├── src/
 │   ├── data/
 │   ├── prompts/
@@ -93,48 +94,49 @@ NLP_Final/
 ├── scripts/
 ├── results/
 ├── checkpoints/
+├── assets/
 └── .gitignore
 ```
 
-Generated outputs in `results/` and model checkpoints in `checkpoints/` are ignored by Git.
+`results/` 中的生成结果和 `checkpoints/` 中的模型 checkpoint 默认被 Git 忽略。
 
-## Code Structure
+## 代码结构说明
 
-| Path | Purpose |
+| 路径 | 作用 |
 | --- | --- |
-| `configs/` | YAML configs for default paths, Qwen inference, TRL GRPO training, and evaluation. |
-| `data/raw/` | Optional external raw data, such as Game24 CSV files. Large raw files should not be committed. |
-| `data/processed/` | Generated JSONL train/test/OOD splits consumed by baseline, eval, and GRPO scripts. |
-| `data/examples/` | Small examples or notes for data format demonstrations. |
-| `src/data/` | 24 Game data generation, Game24/ToT conversion, Countdown-style OOD preparation, and dataset helpers. |
-| `src/prompts/` | R1-style prompt templates and baseline prompt builders. |
-| `src/verifier/` | Answer extraction, safe arithmetic expression parsing, number-use checking, and rule-based reward scoring. |
-| `src/models/` | Lightweight model generation interfaces and Qwen `transformers` inference wrapper. |
-| `src/baseline/` | CoT baseline, Best-of-N selection, and optional ToT-style search placeholder. |
-| `src/grpo/` | TRL GRPO training entry, project reward functions, and callbacks. This module must call Hugging Face `trl.GRPOTrainer` rather than implementing GRPO itself. |
-| `src/eval/` | Prediction scoring, metric aggregation, and success-rate visualization. |
-| `src/utils/` | Shared JSONL/YAML I/O, logging, and random seed helpers. |
-| `scripts/` | Shell entrypoints plus TRL usage audit and smoke-test scripts. |
-| `docs/` | Project notes and implementation audit documents. |
-| `results/` | Generated baseline outputs, evaluation metrics, and figures. Ignored by Git. |
-| `checkpoints/` | Saved training checkpoints. Ignored by Git. |
-| `assets/` | Paper PDFs and reference materials for the course project. |
+| `configs/` | 保存默认路径、Qwen 推理、TRL GRPO 训练和评估相关 YAML 配置。 |
+| `data/raw/` | 存放可选的外部原始数据，例如 Game24 CSV。大文件不应提交到 Git。 |
+| `data/processed/` | 存放生成后的 JSONL 训练集、测试集和 OOD 数据，供 baseline、评估和 GRPO 脚本读取。 |
+| `data/examples/` | 存放小规模示例或数据格式说明。 |
+| `docs/` | 存放项目说明、实现审计和实验记录等文档。 |
+| `src/data/` | 24 点数据生成、Game24/ToT 数据转换、Countdown 风格 OOD 数据准备，以及 dataset 工具函数。 |
+| `src/prompts/` | R1 风格 prompt 模板和 baseline prompt 构造函数。 |
+| `src/verifier/` | 答案抽取、安全算式解析、数字使用检查和基于规则的 reward 计算。 |
+| `src/models/` | 轻量生成接口和基于 `transformers` 的 Qwen 推理封装。 |
+| `src/baseline/` | CoT baseline、Best-of-N 选择和可选 ToT 风格搜索占位。 |
+| `src/grpo/` | TRL GRPO 训练入口、项目自定义 reward functions 和 callbacks。该模块必须调用 Hugging Face `trl.GRPOTrainer`，不能自行实现 GRPO。 |
+| `src/eval/` | 预测结果打分、指标聚合和 success rate 可视化。 |
+| `src/utils/` | JSONL/YAML I/O、日志和随机种子等通用工具。 |
+| `scripts/` | 常用运行脚本，以及 TRL 使用审计和 smoke test 脚本。 |
+| `results/` | 存放 baseline 输出、评估指标和图表。该目录默认被 Git 忽略。 |
+| `checkpoints/` | 存放训练得到的模型 checkpoint。该目录默认被 Git 忽略。 |
+| `assets/` | 存放课程项目相关论文 PDF 和参考材料。 |
 
-## Task Modules
+## 任务模块
 
-| ID | Module | GPU Need | Description |
+| 编号 | 模块 | GPU 需求 | 说明 |
 | --- | --- | --- | --- |
-| Task 1 | GRPO training | Highest | Multi-round training, hyperparameter tuning, checkpoint saving |
-| Task 2 | Data processing | Very low | Local CPU preprocessing |
-| Task 3 | Verifier / Reward | Very low | Local CPU answer checking and reward scoring |
-| Task 4 | Baseline / Best-of-N | High | Batch Qwen inference |
-| Task 5 | Evaluation aggregation / visualization | Very low | Local CPU metrics and figures |
+| 任务 1 | GRPO 训练 | 最高 | 使用 TRL `GRPOTrainer` 训练 Qwen2.5-1.5B-Instruct，并保存 checkpoint。 |
+| 任务 2 | 数据处理 | 很低 | 构造 24 点训练集、测试集和 OOD 数据。 |
+| 任务 3 | Verifier / Reward | 很低 | 本地 CPU 侧答案检查和规则 reward 计算，不训练奖励模型。 |
+| 任务 4 | Baseline / Best-of-N | 较高 | 批量调用 Qwen 推理，运行 CoT 和 Best-of-N baseline。 |
+| 任务 5 | 评估聚合 / 可视化 | 很低 | 统计 success rate，绘制 reward / accuracy 曲线或柱状图。 |
 
-The GRPO module is expected to consume the most GPU resources and should be prioritized for the GRPO owner on server resources.
+其中 GRPO 训练模块最消耗 GPU 资源，服务器资源分配时应优先保障负责 GRPO 的同学。
 
-## Runnable Commands
+## 常用运行命令
 
-From the project root:
+在项目根目录运行：
 
 ```bash
 bash scripts/run_prepare_data.sh
@@ -144,13 +146,13 @@ bash scripts/run_eval.sh
 bash scripts/run_grpo_trl.sh
 ```
 
-`run_prepare_data.sh` creates normalized prompt-only JSONL splits in `data/processed/train.jsonl` and `data/processed/test.jsonl`.
+`run_prepare_data.sh` 会生成标准化 JSONL 数据，默认写入 `data/processed/train.jsonl` 和 `data/processed/test.jsonl`。
 
-`run_baseline_cot.sh` and `run_best_of_n.sh` run placeholder baselines by default and save JSONL outputs to `results/baseline/`. Add `--use-model` to the underlying Python modules when Qwen weights are available.
+`run_baseline_cot.sh` 和 `run_best_of_n.sh` 默认运行占位 baseline，并将输出保存到 `results/baseline/`。当本地或服务器已经准备好 Qwen 权重后，可以在对应 Python 模块中加入 `--use-model` 参数运行真实推理。
 
-`run_eval.sh` computes accuracy, aggregates method metrics, and saves a bar chart to `results/figures/success_rate.png`.
+`run_eval.sh` 会聚合 accuracy / success rate，并将图表保存到 `results/figures/success_rate.png`。
 
-`run_grpo_trl.sh` loads `configs/grpo_trl.yaml` and launches `src.grpo.train_trl_grpo`, whose training entry calls:
+`run_grpo_trl.sh` 会读取 `configs/grpo_trl.yaml`，并启动 `src.grpo.train_trl_grpo`。训练入口的核心逻辑如下：
 
 ```python
 from trl import GRPOConfig, GRPOTrainer
@@ -165,20 +167,20 @@ trainer = GRPOTrainer(
 trainer.train()
 ```
 
-## Verify TRL GRPOTrainer usage
+## 验证 TRL GRPOTrainer 使用情况
 
-Run:
+运行：
 
 ```bash
 python scripts/check_trl_grpo_usage.py
 python scripts/smoke_test_trl_grpo.py
 ```
 
-The project should report that it imports and calls Hugging Face TRL `GRPOTrainer`.
+项目应报告能够成功导入并调用 Hugging Face TRL 的 `GRPOTrainer`。自检脚本还会检查仓库中是否存在可疑的自定义 GRPO trainer 或手写 policy update / advantage / KL / rollout buffer 等逻辑。
 
-## Sample Format
+## 数据格式示例
 
-Processed samples use this schema:
+处理后的样本格式：
 
 ```json
 {
@@ -193,7 +195,7 @@ Processed samples use this schema:
 }
 ```
 
-Baseline results use this schema:
+Baseline 结果格式：
 
 ```json
 {
@@ -207,12 +209,12 @@ Baseline results use this schema:
 }
 ```
 
-## Two-Week Plan
+## 两周计划
 
-Day 1-3: basic framework and runnable pipeline.
+第 1-3 天：完成基础框架、数据格式、verifier 和可运行流水线。
 
-Day 4-8: main experiments, including Qwen inference, baselines, and first GRPO runs.
+第 4-8 天：完成主要实验，包括 Qwen 推理、baseline、Best-of-N 和第一轮 GRPO 训练。
 
-Day 9-11: improvements, ablations, reward variants, and hyperparameter comparison.
+第 9-11 天：进行改进实验、消融实验、reward 变体和超参数对比。
 
-Day 12-14: report writing, visualization, and presentation preparation.
+第 12-14 天：整理实验结果、绘图、撰写报告和准备展示。

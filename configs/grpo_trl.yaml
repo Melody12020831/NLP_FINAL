@@ -1,0 +1,25 @@
+model_name_or_path: Qwen/Qwen2.5-1.5B-Instruct
+train_dataset: data/processed/train.jsonl
+eval_dataset: data/processed/test.jsonl
+output_dir: checkpoints/grpo/qwen2_5_1_5b_24game
+seed: 42
+training:
+  learning_rate: 1.0e-6
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 4
+  num_train_epochs: 1
+  max_prompt_length: 512
+  max_completion_length: 512
+  num_generations: 4
+  temperature: 0.9
+  beta: 0.04
+  logging_steps: 10
+  save_steps: 100
+  eval_steps: 100
+  report_to: none
+  bf16: true
+  gradient_checkpointing: true
+reward_weights:
+  format: 0.2
+  tag_count: 0.1
+  answer: 1.0

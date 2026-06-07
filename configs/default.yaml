@@ -1,0 +1,14 @@
+seed: 42
+target: 24
+data:
+  train_path: data/processed/train.jsonl
+  eval_path: data/processed/test.jsonl
+  ood_path: data/processed/ood.jsonl
+  split_seed: 42
+  test_ratio: 0.2
+  max_samples: 2000
+model:
+  name_or_path: Qwen/Qwen2.5-1.5B-Instruct
+  max_new_tokens: 512
+  temperature: 0.7
+  top_p: 0.95

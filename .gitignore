@@ -1,0 +1,14 @@
+checkpoints/
+results/
+__pycache__/
+**/__pycache__/
+.DS_Store
+*.log
+wandb/
+.env
+.venv/
+*.pyc
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep

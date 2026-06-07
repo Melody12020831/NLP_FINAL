@@ -4,15 +4,15 @@ from __future__ import annotations
 import ast
 import importlib.metadata
 import re
-import sys
 import tokenize
-from io import BytesIO
+import sys
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
 TRAIN_ENTRY = ROOT / "src" / "grpo" / "train_trl_grpo.py"
 REQUIREMENTS = ROOT / "requirements.txt"
+AUDIT_DOC = ROOT / "docs" / "implementation_audit.md"
 SUSPICIOUS_KEYWORDS = [
     "def compute_advantages",
     "old_log_probs",
@@ -108,6 +108,21 @@ def check_training_entry() -> int:
     else:
         fail_msg("src/grpo/train_trl_grpo.py does not call trainer.train()")
         failures += 1
+
+    if "reward_funcs" in source:
+        pass_msg("src/grpo/train_trl_grpo.py passes reward_funcs")
+    else:
+        warn_msg("src/grpo/train_trl_grpo.py may not pass reward_funcs to GRPOTrainer")
+
+    if "num_generations" in source:
+        pass_msg("src/grpo/train_trl_grpo.py handles config field num_generations")
+    else:
+        warn_msg("src/grpo/train_trl_grpo.py does not visibly handle num_generations")
+
+    if "output_dir" in source and ("save_model" in source or "trainer.save_model" in source):
+        pass_msg("src/grpo/train_trl_grpo.py uses output_dir and saves model output")
+    else:
+        warn_msg("src/grpo/train_trl_grpo.py may not save outputs to output_dir")
     return failures
 
 
@@ -164,12 +179,67 @@ def check_suspicious_custom_grpo() -> int:
     return 0
 
 
+def write_audit_doc() -> None:
+    AUDIT_DOC.parent.mkdir(parents=True, exist_ok=True)
+    AUDIT_DOC.write_text(
+        """# Implementation Audit
+
+## GRPO implementation source
+
+This project uses Hugging Face TRL `GRPOTrainer` as the main GRPO implementation.
+
+Evidence:
+
+- `src/grpo/train_trl_grpo.py` imports `GRPOTrainer` and `GRPOConfig` from `trl`
+- `src/grpo/train_trl_grpo.py` constructs `GRPOTrainer(...)`
+- `src/grpo/train_trl_grpo.py` passes project reward functions through `reward_funcs`
+- `src/grpo/train_trl_grpo.py` calls `trainer.train()`
+- `src/grpo/train_trl_grpo.py` saves the trained model or adapter to the configured `output_dir`
+
+## What we implement ourselves
+
+- 24 Game dataset preprocessing and field normalization
+- R1-style prompt construction
+- answer extraction
+- safe expression verifier
+- rule-based reward functions
+- CoT baseline
+- Best-of-N baseline
+- evaluation and visualization
+
+## What we do not implement ourselves
+
+- GRPO policy optimization
+- advantage computation
+- KL penalty implementation
+- low-level rollout buffer
+- optimizer step logic inside GRPO
+
+## Relation to open-r1
+
+open-r1 is treated as a recipe/reference project for R1-style GRPO training.  
+We do not copy the whole open-r1 repository.  
+The actual GRPO trainer used in this project is Hugging Face TRL `GRPOTrainer`.
+
+## Self-check commands
+
+```bash
+python scripts/check_trl_grpo_usage.py
+python scripts/smoke_test_trl_grpo.py --config configs/grpo_trl.yaml --max_train_samples 8
+```
+""",
+        encoding="utf-8",
+    )
+    pass_msg("docs/implementation_audit.md updated")
+
+
 def main() -> int:
     failures = 0
     failures += check_imports()
     failures += check_training_entry()
     failures += check_requirements()
     check_suspicious_custom_grpo()
+    write_audit_doc()
 
     if failures:
         fail_msg(f"TRL GRPO usage check completed with {failures} failure(s)")

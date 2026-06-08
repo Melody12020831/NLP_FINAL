@@ -2,15 +2,36 @@ from __future__ import annotations
 
 import ast
 import math
+import re
 from collections import Counter
 from fractions import Fraction
 
 ALLOWED_BINOPS = (ast.Add, ast.Sub, ast.Mult, ast.Div)
 ALLOWED_UNARY = (ast.UAdd, ast.USub)
+INTEGER_RE = re.compile(r"\d+")
+ALLOWED_EXPRESSION_RE = re.compile(r"^[0-9+\-*/()\s]+$")
+DISALLOWED_OPERATOR_RE = re.compile(r"(\*\*|//|%)")
 
 
 class ExpressionError(ValueError):
     pass
+
+
+def extract_integer_tokens(expression: str) -> list[int]:
+    return [int(token) for token in INTEGER_RE.findall(expression or "")]
+
+
+def has_legal_characters(expression: str) -> bool:
+    expression = expression or ""
+    if not expression.strip():
+        return False
+    if not ALLOWED_EXPRESSION_RE.fullmatch(expression):
+        return False
+    return not DISALLOWED_OPERATOR_RE.search(expression)
+
+
+def has_correct_number_usage(expression: str, numbers: list[int]) -> bool:
+    return Counter(extract_integer_tokens(expression)) == Counter(numbers)
 
 
 def _eval_node(node: ast.AST, used_numbers: list[int]) -> Fraction:
@@ -38,6 +59,8 @@ def _eval_node(node: ast.AST, used_numbers: list[int]) -> Fraction:
 
 
 def evaluate_expression(expression: str) -> tuple[Fraction, list[int]]:
+    if not has_legal_characters(expression):
+        raise ExpressionError("illegal characters or operators")
     try:
         tree = ast.parse(expression, mode="eval")
     except SyntaxError as exc:

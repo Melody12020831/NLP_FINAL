@@ -167,6 +167,31 @@ trainer = GRPOTrainer(
 trainer.train()
 ```
 
+GRPO 训练入口支持以下命令行覆盖：
+
+```bash
+python -m src.grpo.train_trl_grpo \
+  --config configs/grpo_trl.yaml \
+  --train_file data/processed/train.jsonl \
+  --eval_file data/processed/test.jsonl \
+  --output_dir checkpoints/grpo_24game \
+  --max_train_samples 8 \
+  --run_name smoke
+```
+
+训练脚本会将数据规范化为至少包含 `id`、`numbers`、`target`、`prompt` 的 Hugging Face Dataset。如果原始数据使用 `plain_prompt`、`input`、`nums` 等字段，脚本会做兼容转换；如果没有 prompt，则使用 `src/prompts/r1_prompt.py` 自动构造 R1 风格 prompt。
+
+训练相关输出默认保存到：
+
+| 路径 | 内容 |
+| --- | --- |
+| `checkpoints/grpo_24game/` | 训练得到的模型 checkpoint 或 LoRA adapter。 |
+| `results/grpo/run_config.json` | 本次训练解析后的配置副本。 |
+| `results/grpo/training_metrics.jsonl` | 训练过程中的 log history。 |
+| `results/grpo/training_metrics.json` | 汇总后的训练 metrics。 |
+| `results/grpo/grpo_results.jsonl` | 可选 checkpoint 评估逐条结果。 |
+| `results/grpo/grpo_metrics.json` | 可选 checkpoint 评估指标。 |
+
 ## 验证 TRL GRPOTrainer 使用情况
 
 运行：
@@ -174,9 +199,20 @@ trainer.train()
 ```bash
 python scripts/check_trl_grpo_usage.py
 python scripts/smoke_test_trl_grpo.py
+python scripts/check_reward_boundaries.py
 ```
 
 项目应报告能够成功导入并调用 Hugging Face TRL 的 `GRPOTrainer`。自检脚本还会检查仓库中是否存在可疑的自定义 GRPO trainer 或手写 policy update / advantage / KL / rollout buffer 等逻辑。
+
+小样本 GRPO debug 训练后，可以运行：
+
+```bash
+python scripts/analyze_grpo_logs.py \
+  --metrics results/grpo/training_metrics.jsonl \
+  --output results/grpo/log_audit.json
+```
+
+`docs/grpo_debug_plan.md` 记录了服务器环境验证、小样本试跑、日志检查，以及正式实验前需要等待任务 2/3/4/5 交付的内容。
 
 ## 数据格式示例
 

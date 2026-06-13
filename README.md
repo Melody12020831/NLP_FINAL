@@ -214,6 +214,14 @@ python scripts/analyze_grpo_logs.py \
 
 `docs/grpo_debug_plan.md` 记录了服务器环境验证、小样本试跑、日志检查，以及正式实验前需要等待任务 2/3/4/5 交付的内容。
 
+任务四同学请优先阅读：
+
+```text
+docs/task4_handoff.md
+```
+
+其中记录了当前推荐主 checkpoint、Best-of-N 正式评估脚本、v4/v8/v9 结果对比、failure report 用法，以及后续 baseline / ToT / test-time compute 实验建议。
+
 ## 数据格式示例
 
 处理后的样本格式：

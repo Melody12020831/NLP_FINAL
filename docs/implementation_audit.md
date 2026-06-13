@@ -33,8 +33,8 @@ Evidence:
 
 ## Relation to open-r1
 
-open-r1 is treated as a recipe/reference project for R1-style GRPO training.  
-We do not copy the whole open-r1 repository.  
+open-r1 is treated as a recipe/reference project for R1-style GRPO training.
+We do not copy the whole open-r1 repository.
 The actual GRPO trainer used in this project is Hugging Face TRL `GRPOTrainer`.
 
 ## Self-check commands

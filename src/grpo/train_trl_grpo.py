@@ -11,7 +11,7 @@ from datasets import Dataset, load_dataset
 from trl import GRPOConfig, GRPOTrainer
 
 from src.grpo.callbacks import build_callbacks
-from src.grpo.reward_funcs import debug_reward_breakdown, get_reward_func
+from src.grpo.reward_funcs import debug_reward_breakdown, get_reward_funcs
 from src.prompts.r1_prompt import build_chat_prompt
 from src.utils.io import read_jsonl, read_yaml, write_json, write_jsonl
 from src.utils.seed import set_seed
@@ -86,6 +86,10 @@ def normalize_dataset(dataset: Dataset, split_name: str, max_samples: int | None
             "numbers": numbers,
             "target": target,
             "prompt": normalize_prompt(row.get("prompt") or row.get("plain_prompt") or row.get("input"), numbers, target),
+            "branch_step": row.get("branch_step"),
+            "branch_state_values": row.get("branch_state_values"),
+            "branch_state_exprs": row.get("branch_state_exprs"),
+            "branch_successor_count": row.get("branch_successor_count"),
         }
 
     return dataset.map(_normalize, with_indices=True, remove_columns=dataset.column_names)
@@ -97,6 +101,8 @@ def load_jsonl_dataset(path: str, split_name: str, max_samples: int | None = Non
 
 
 def build_peft_config(cfg: dict[str, Any]):
+    if cfg.get("adapter_name_or_path") or cfg.get("peft_model_path"):
+        return None
     if not bool(cfg.get("use_lora", False)):
         return None
     try:
@@ -114,6 +120,37 @@ def build_peft_config(cfg: dict[str, Any]):
         target_modules=target_modules,
         task_type="CAUSAL_LM",
     )
+
+
+def build_model(cfg: dict[str, Any]):
+    adapter_path = cfg.get("adapter_name_or_path") or cfg.get("peft_model_path")
+    if not adapter_path:
+        return cfg["model_name_or_path"]
+
+    try:
+        import torch
+        from peft import PeftModel
+        from transformers import AutoModelForCausalLM
+    except ImportError as exc:
+        raise RuntimeError(
+            "Continuing from a LoRA adapter requires torch, transformers, and peft."
+        ) from exc
+
+    dtype = torch.float32
+    if bool(cfg.get("bf16", False)) and torch.cuda.is_available():
+        dtype = torch.bfloat16
+    elif bool(cfg.get("fp16", False)) and torch.cuda.is_available():
+        dtype = torch.float16
+
+    model = AutoModelForCausalLM.from_pretrained(
+        cfg["model_name_or_path"],
+        torch_dtype=dtype,
+        device_map="auto",
+        trust_remote_code=True,
+    )
+    if bool(cfg.get("gradient_checkpointing", False)) and hasattr(model, "config"):
+        model.config.use_cache = False
+    return PeftModel.from_pretrained(model, adapter_path, is_trainable=True)
 
 
 def build_training_args(cfg: dict[str, Any]) -> GRPOConfig:
@@ -217,13 +254,14 @@ def main() -> None:
 
     train_dataset = load_jsonl_dataset(cfg["train_file"], "train", cfg.get("max_train_samples"))
     eval_dataset = load_jsonl_dataset(cfg["eval_file"], "test", cfg.get("max_eval_samples"))
-    reward_func = get_reward_func(str(cfg.get("reward_version", "basic")))
+    reward_funcs = get_reward_funcs(str(cfg.get("reward_version", "basic")))
     training_args = build_training_args(cfg)
+    model = build_model(cfg)
     peft_config = build_peft_config(cfg)
 
     trainer = GRPOTrainer(
-        model=cfg["model_name_or_path"],
-        reward_funcs=[reward_func],
+        model=model,
+        reward_funcs=reward_funcs,
         args=training_args,
         train_dataset=train_dataset,
         eval_dataset=eval_dataset,

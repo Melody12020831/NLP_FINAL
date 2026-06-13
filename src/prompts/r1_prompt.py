@@ -2,7 +2,8 @@ from __future__ import annotations
 
 SYSTEM_PROMPT = (
     "You are a careful 24 game solver. Use each given number exactly once. "
-    "Only use +, -, *, /, and parentheses in the final expression."
+    "Only use +, -, *, /, and parentheses in the final expression. "
+    "Do not put '= 24' or any explanatory words inside the final answer."
 )
 
 R1_FORMAT_INSTRUCTION = (
@@ -11,7 +12,7 @@ R1_FORMAT_INSTRUCTION = (
     "brief reasoning\n"
     "</think>\n"
     "<answer>\n"
-    "expression\n"
+    "expression only; no '= 24', no text\n"
     "</answer>"
 )
 

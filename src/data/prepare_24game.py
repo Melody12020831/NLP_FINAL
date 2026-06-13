@@ -31,7 +31,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-samples", type=int, default=2000)
     parser.add_argument("--test-ratio", type=float, default=0.2)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--mode", choices=["auto", "formal", "synthetic"], default="auto")
+    parser.add_argument("--mode", choices=["auto", "formal", "synthetic", "enumerated"], default="auto")
+    parser.add_argument("--train-size", type=int, default=5000)
+    parser.add_argument("--valid-size", type=int, default=150)
+    parser.add_argument("--test-size", type=int, default=150)
+    parser.add_argument("--ood-size", type=int, default=150)
+    parser.add_argument("--hard-size", type=int, default=200)
+    parser.add_argument("--unsolvable-size", type=int, default=200)
     return parser.parse_args()
 
 
@@ -53,6 +59,26 @@ def _can_reach_24_cached(nums: tuple[float, ...]) -> bool:
 
 def is_solvable(numbers: list[int]) -> bool:
     return _can_reach_24_cached(tuple(sorted(float(n) for n in numbers)))
+
+
+@lru_cache(maxsize=None)
+def _count_solution_paths_cached(nums: tuple[float, ...]) -> int:
+    if len(nums) == 1:
+        return 1 if abs(nums[0] - TARGET) < 1e-6 else 0
+    count = 0
+    for i, j in itertools.permutations(range(len(nums)), 2):
+        rest = [nums[k] for k in range(len(nums)) if k != i and k != j]
+        for op in OPS:
+            try:
+                val = op(nums[i], nums[j])
+            except ZeroDivisionError:
+                continue
+            count += _count_solution_paths_cached(tuple(sorted(rest + [val])))
+    return count
+
+
+def count_solution_paths(numbers: tuple[int, ...]) -> int:
+    return _count_solution_paths_cached(tuple(sorted(float(n) for n in numbers)))
 
 
 def key(numbers: list[int]) -> tuple[int, ...]:
@@ -104,6 +130,60 @@ def generate_unsolvable(n: int = 100, seed: int = 42) -> list[list[int]]:
         if len(results) >= n:
             break
     return results
+
+
+def enumerate_solvable_and_unsolvable() -> tuple[list[tuple[int, ...]], list[tuple[int, ...]]]:
+    solvable = []
+    unsolvable = []
+    for combo in itertools.combinations_with_replacement(range(1, 14), 4):
+        if is_solvable(list(combo)):
+            solvable.append(tuple(int(x) for x in combo))
+        else:
+            unsolvable.append(tuple(int(x) for x in combo))
+    return solvable, unsolvable
+
+
+def difficulty_score(combo: tuple[int, ...]) -> float:
+    solution_paths = count_solution_paths(combo)
+    has_large = any(x >= 10 for x in combo)
+    has_duplicate = len(set(combo)) < len(combo)
+    spread = max(combo) - min(combo)
+    return (1.0 / (solution_paths + 1.0)) + (0.25 * has_large) + (0.15 * has_duplicate) + (0.01 * spread)
+
+
+def shuffled_numbers(combo: tuple[int, ...], rng: random.Random) -> list[int]:
+    nums = list(combo)
+    rng.shuffle(nums)
+    return nums
+
+
+def stratified_take(
+    pools: list[list[tuple[int, ...]]],
+    size: int,
+    rng: random.Random,
+) -> list[tuple[int, ...]]:
+    selected: list[tuple[int, ...]] = []
+    while len(selected) < size and any(pools):
+        for pool in pools:
+            if pool and len(selected) < size:
+                selected.append(pool.pop())
+    rng.shuffle(selected)
+    return selected
+
+
+def augment_train_combos(combos: list[tuple[int, ...]], target_size: int, rng: random.Random) -> list[list[int]]:
+    if not combos:
+        raise ValueError("Cannot augment an empty train combo pool")
+    rows: list[list[int]] = []
+    shuffled_combos = list(combos)
+    rng.shuffle(shuffled_combos)
+    for combo in shuffled_combos:
+        rows.append(shuffled_numbers(combo, rng))
+        if len(rows) >= target_size:
+            return rows
+    while len(rows) < target_size:
+        rows.append(shuffled_numbers(rng.choice(shuffled_combos), rng))
+    return rows
 
 
 def split_rows(numbers: list[list[int]], seed: int) -> tuple[list[list[int]], list[list[int]], list[list[int]]]:
@@ -278,6 +358,104 @@ def prepare_synthetic(args: argparse.Namespace) -> None:
     )
 
 
+def prepare_enumerated(args: argparse.Namespace) -> None:
+    out_dir = Path(args.out_dir)
+    rng = random.Random(args.seed)
+    solvable_pool, unsolvable_pool = enumerate_solvable_and_unsolvable()
+    print(f"Enumerated {len(solvable_pool)} solvable and {len(unsolvable_pool)} unsolvable sorted-key combos.")
+
+    ranked_hard = sorted(solvable_pool, key=difficulty_score, reverse=True)
+    hard_combos = ranked_hard[: args.hard_size]
+    held_out = set(hard_combos)
+
+    remaining = [combo for combo in solvable_pool if combo not in held_out]
+    ood_candidates = [
+        combo for combo in remaining if any(x >= 10 for x in combo) and (len(set(combo)) < len(combo) or min(combo) <= 2)
+    ]
+    rng.shuffle(ood_candidates)
+    test_ood_combos = ood_candidates[: args.ood_size]
+    held_out.update(test_ood_combos)
+
+    remaining = [combo for combo in remaining if combo not in held_out]
+    by_difficulty = sorted(remaining, key=difficulty_score)
+    third = max(1, len(by_difficulty) // 3)
+    easy = by_difficulty[:third]
+    medium = by_difficulty[third : 2 * third]
+    hardish = by_difficulty[2 * third :]
+    for pool in (easy, medium, hardish):
+        rng.shuffle(pool)
+
+    valid_combos = stratified_take([easy, medium, hardish], args.valid_size, rng)
+    held_out.update(valid_combos)
+    test_id_combos = stratified_take([easy, medium, hardish], args.test_size, rng)
+    held_out.update(test_id_combos)
+
+    train_combos = [combo for combo in solvable_pool if combo not in held_out]
+    rng.shuffle(train_combos)
+    train_nums = augment_train_combos(train_combos, args.train_size, rng)
+
+    rng.shuffle(unsolvable_pool)
+    unsolvable_combos = unsolvable_pool[: args.unsolvable_size]
+
+    train_rows = [
+        make_sample(nums, f"enum_train_{i:05d}", True, "enumerated+order_augmented", "train")
+        for i, nums in enumerate(train_nums)
+    ]
+    valid_rows = [
+        make_sample(list(combo), f"enum_valid_{i:04d}", True, "enumerated", "valid")
+        for i, combo in enumerate(valid_combos)
+    ]
+    test_id_rows = [
+        make_sample(list(combo), f"enum_test_id_{i:04d}", True, "enumerated", "test_id")
+        for i, combo in enumerate(test_id_combos)
+    ]
+    test_ood_rows = [
+        make_sample(shuffled_numbers(combo, rng), f"enum_ood_{i:04d}", True, "enumerated_large_duplicate_ood", "test_ood")
+        for i, combo in enumerate(test_ood_combos)
+    ]
+    test_hard_rows = [
+        make_sample(list(combo), f"enum_hard_{i:04d}", True, "enumerated_difficulty_hard", "test_hard100")
+        for i, combo in enumerate(hard_combos)
+    ]
+    unsolvable_rows = [
+        make_sample(list(combo), f"enum_unsol_{i:04d}", False, "enumerated_unsolvable", "test_unsolvable")
+        for i, combo in enumerate(unsolvable_combos)
+    ]
+
+    write_splits(
+        out_dir,
+        {
+            "toy_24game": train_rows[:20],
+            "train_24game": train_rows,
+            "valid_24game": valid_rows,
+            "test_id_24game": test_id_rows,
+            "test_ood_24game": test_ood_rows,
+            "test_hard100_24game": test_hard_rows,
+            "test_unsolvable_24game": unsolvable_rows,
+        },
+    )
+    write_legacy_aliases(Path(args.train_path), Path(args.test_path), train_rows, test_id_rows)
+    write_statistics(
+        out_dir,
+        [
+            ("toy", "enumerated+order_augmented", "True", min(20, len(train_rows))),
+            ("train", "enumerated+order_augmented", "True", len(train_rows)),
+            ("valid", "enumerated", "True", len(valid_rows)),
+            ("test_id", "enumerated", "True", len(test_id_rows)),
+            ("test_ood", "enumerated_large_duplicate_ood", "True", len(test_ood_rows)),
+            ("test_hard100", "enumerated_difficulty_hard", "True", len(test_hard_rows)),
+            ("test_unsolvable", "enumerated_unsolvable", "False", len(unsolvable_rows)),
+        ],
+        [
+            f"Enumerated all combinations_with_replacement(1..13, 4): {len(solvable_pool)} solvable, {len(unsolvable_pool)} unsolvable",
+            "Training contains only solvable puzzles and is augmented by shuffling number order",
+            "Evaluation splits contain one row per sorted-number key",
+            "train/valid/test_id/test_ood/test_hard100 sorted keys are mutually disjoint",
+            "test_hard100 is selected by the highest internal difficulty score",
+            "test_unsolvable is held out and is not used for GRPO training",
+            f"seed={args.seed}",
+        ],
+    )
 def main() -> None:
     args = parse_args()
     raw_available = NLILE_PARQUET.exists() and GAME24_CSV.exists()
@@ -286,7 +464,9 @@ def main() -> None:
             f"Formal mode requires {NLILE_PARQUET} and {GAME24_CSV}. "
             "Use --mode synthetic for local smoke data."
         )
-    if args.mode == "synthetic" or (args.mode == "auto" and not raw_available):
+    if args.mode == "enumerated":
+        prepare_enumerated(args)
+    elif args.mode == "synthetic" or (args.mode == "auto" and not raw_available):
         if args.mode == "auto":
             print("Raw formal data not found; using synthetic fallback splits.")
         prepare_synthetic(args)

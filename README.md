@@ -218,9 +218,10 @@ python scripts/analyze_grpo_logs.py \
 
 ```text
 docs/task4_handoff.md
+docs/task4_experiment_guide.md
 ```
 
-其中记录了当前推荐主 checkpoint、Best-of-N 正式评估脚本、v4/v8/v9 结果对比、failure report 用法，以及后续 baseline / ToT / test-time compute 实验建议。
+其中记录了当前推荐主 checkpoint、Best-of-N 正式评估脚本、v4/v8/v9 结果对比、failure report 用法，以及 baseline / ToT / test-time compute 的具体实验步骤。
 
 ## 数据格式示例
 

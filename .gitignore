@@ -13,5 +13,6 @@ wandb/
 data/raw/*
 !data/raw/.gitkeep
 data/processed/*
+data/processed2/*
 !data/processed/.gitkeep
 /CLAUDE.md

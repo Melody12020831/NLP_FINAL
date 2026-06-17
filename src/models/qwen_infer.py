@@ -19,9 +19,18 @@ class QwenGenerator:
 
         self.torch = torch
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_name_or_path, trust_remote_code=True)
+
+        if torch.cuda.is_available() and torch.cuda.is_bf16_supported():
+            dtype = torch.bfloat16
+        elif torch.cuda.is_available():
+            # V100 etc: float16 may cause NaN; use float32, still fits in 32GB for 1.5B model
+            dtype = torch.float32
+        else:
+            dtype = torch.float32
+
         self.model = AutoModelForCausalLM.from_pretrained(
             self.model_name_or_path,
-            torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
+            torch_dtype=dtype,
             device_map="auto",
             trust_remote_code=True,
         )

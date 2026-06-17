@@ -125,9 +125,16 @@ def build_pass_rows(candidate_rows: list[dict[str, Any]], n: int) -> list[dict[s
 
 def load_model(model_path: str, adapter_path: str | None) -> tuple[Any, Any]:
     tokenizer = AutoTokenizer.from_pretrained(model_path, trust_remote_code=True)
+
+    if torch.cuda.is_available() and torch.cuda.is_bf16_supported():
+        dtype = torch.bfloat16
+    else:
+        # float16 may cause NaN on V100/older GPUs; use float32
+        dtype = torch.float32
+
     model = AutoModelForCausalLM.from_pretrained(
         model_path,
-        torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
+        torch_dtype=dtype,
         device_map="auto",
         trust_remote_code=True,
     )

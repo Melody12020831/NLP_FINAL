@@ -9,6 +9,8 @@ __pycache__/
 wandb/
 .env
 .venv/
+.uv-cache/
+.temp/
 *.pyc
 data/raw/*
 !data/raw/.gitkeep

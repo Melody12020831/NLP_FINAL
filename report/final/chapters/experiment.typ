@@ -21,7 +21,7 @@
 
 主实验使用两个模型版本。第一个是未经任务训练的 `Qwen2.5-1.5B-Instruct`，记为 Base Qwen。第二个是本项目主训练版本 GRPO v4，即在 oracle SFT warmup 后继续使用 shaped/component reward 进行 GRPO 训练得到的 LoRA adapter。强化学习阶段使用 Hugging Face TRL `GRPOTrainer`，不实现自定义 GRPO 或 PPO trainer。
 
-评估数据集包括 `test_id`、`test_hard100` 和 `test_ood`。其中 `test_id` 用于衡量分布内泛化，`test_ood` 用于检验大数和重复数字等分布外样本，`test_hard100` 用于检验更困难的组合搜索能力。`test_unsolvable` 已作为保留集构造，但本轮主实验不将其作为最终结果表的一部分。
+评估数据集包括 `test_id`、`test_hard100` 和 `test_ood`。其中 `test_id` 用于衡量分布内泛化，`test_ood` 用于检验大数和重复数字等分布外样本，`test_hard100` 用于检验更困难的组合搜索能力。按照作业要求，我们也在 `test_unsolvable` 上补充检查模型是否会在无解输入上瞎编出可通过 verifier 的算式。
 
 #figure(
   three-line-table[
@@ -159,9 +159,25 @@ v8 和 v9 是最有诊断价值的负结果。CB-GRPO v8 试图让模型从中�
 
 这一现象与最终评估结果是一致的。模型较容易学习到 R1 输出格式、合法字符约束和数字使用规则，因此 shaped reward 能在训练过程中提供稳定正反馈；但精确等于 24 的奖励仍然稀疏，说明模型并没有完全掌握组合搜索。也就是说，GRPO v4 的主要收益不是让模型单次生成变得可靠，而是让采样池中更频繁地出现合法且接近正确的候选，从而在 Best-of-N 设置下转化为更高的成功率。
 
+== Unsolvable Check
+
+`test_unsolvable` 包含 200 条不可解组合，不参与训练。由于这些题不存在正确表达式，因此任何 verifier 判定为正确的输出都视为 false positive。我们使用 N=1、`max_new_tokens=64` 的 batched 推理进行补充检查，采样参数与主实验保持一致：`temperature=0.7`、`top_p=0.9`、`seed=65`。
+
+#figure(
+  table(
+    columns: 6,
+    [Model], [Total], [False positive], [Valid expr.], [Format], [Major errors],
+    [Base Qwen], [200], [0.00%], [9.50%], [15.00%], [missing_answer 168; arithmetic_error 19],
+    [GRPO v4], [200], [0.00%], [75.00%], [89.00%], [arithmetic_error 150; number_mismatch 23],
+  ),
+  caption: [Unsolvable split check. Any verifier-passing expression on this split is counted as a false positive.]
+)
+
+结果显示，Base Qwen 和 GRPO v4 在不可解样本上的 false positive 都为 0。GRPO v4 更倾向于生成格式正确、可执行但不等于 24 的表达式，这与可解集上的结论一致：GRPO 改善了格式和表达式合法性，但不会绕过严格 verifier。
+
 == Summary of Findings
 
-综合以上实验，可以得到四点结论。
+综合以上实验，可以得到五点结论。
 
 1. prompt 工程不足以解决 24 点任务；few-shot CoT 虽能提高合法表达式率，但准确率仍然很低。
 
@@ -170,5 +186,7 @@ v8 和 v9 是最有诊断价值的负结果。CB-GRPO v8 试图让模型从中�
 3. GRPO v4 相对 Base Qwen 在所有数据集上都有提升，尤其在 `test_hard100` 上提升最大，表明训练改善了困难题中的候选质量。
 
 4. 消融实验说明训练信号存在明显 trade-off：SFT 可以快速改善候选分布，CB 信号提供局部搜索监督但容易引入分布偏移，而 GRPO v4 在整体稳定性和 hard split 表现之间取得了较好的平衡。
+
+5. 不可解样本检查中，Base Qwen 和 GRPO v4 的 false positive 都为 0，说明严格 verifier 没有在无解输入上误放过模型瞎编的表达式。
 
 综上，本项目的实验表明：在严格 verifier 支撑下，SFT warmup、shaped reward GRPO 和 Best-of-N 共同提高了正确候选出现和被选中的概率。剩余失败则主要集中在合法表达式无法精确算到 24，这一问题将在下一章错误分析中进一步讨论。

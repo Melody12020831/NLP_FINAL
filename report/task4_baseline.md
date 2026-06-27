@@ -9,7 +9,7 @@
   - `test_id`：150 条分布内测试样本
   - `test_hard100`：200 条困难样本（来自 Tree of Thoughts 基准）
   - `test_ood`：150 条分布外测试样本
-  - `test_unsolvable`：200 条不可解样本（本阶段未评估）
+  - `test_unsolvable`：200 条不可解样本，用于检查模型是否在无解输入上瞎编可通过 verifier 的算式
 - **生成参数**：temperature=0.7, top_p=0.9, max_new_tokens=256, seed=65
 - **验证器**：基于规则的自动验证器（格式检查 → 字符合法性 → 数字使用 → 表达式执行 → 等于24判断）
 - **硬件**：华为云 ModelArts，1× Tesla V100 32GB，PyTorch 2.0.1+cu117，float32 推理
@@ -122,6 +122,19 @@
 
 **关键洞察**：在 N=32 时，几乎全部失败都是算术构造错误。验证器引导的 Best-of-N 筛选完全解决了格式、数字使用和字符合法性问题。剩余的瓶颈在于模型搜索表达式空间并找到正确算术组合的能力。
 
+## 不可解样本检查
+
+按照作业要求，我们额外在 `test_unsolvable` 上检查模型是否会对无解输入瞎编出能通过 verifier 的算式。该 split 含 200 条不可解 24 点组合，不参与训练。由于无解样本不存在正确表达式，因此任何 `is_correct=True` 都视为 false positive。
+
+本检查使用 N=1、`max_new_tokens=64` 的 batched 推理，其他采样参数保持 `temperature=0.7`、`top_p=0.9`、`seed=65`。结果如下：
+
+| 模型 | 样本数 | false positive rate | valid expression rate | format rate | 主要错误类型 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Base Qwen | 200 | **0.00%** | 9.50% | 15.00% | missing_answer(168), arithmetic_error(19), illegal_chars(8), number_mismatch(5) |
+| GRPO v4 | 200 | **0.00%** | 75.00% | 89.00% | arithmetic_error(150), number_mismatch(23), missing_answer(16), illegal_chars(11) |
+
+结论是：在当前 verifier 下，Base Qwen 和 GRPO v4 均没有在不可解样本上产生 verifier false positive。GRPO v4 更倾向于生成格式合法、可执行但不等于 24 的表达式，这与可解集上的观察一致：GRPO 主要提升了格式和表达式合法性，但不会绕过严格 verifier。
+
 ## 结论
 
 ### 核心要点
@@ -148,5 +161,5 @@
 
 - **未进行 SFT-only 对比**：无可用的 SFT-only 检查点，无法将 RL 的贡献与监督微调分离
 - **仅尝试了基于 prompt 的 ToT**：使用 branch_search 验证器进行算法化树搜索可能实现更高的 pass rate
-- **unsolvable split 未评估**：模型在不可解输入上的行为（正确拒答 or 编造表达式）有待探索
+- **不可解样本只做 N=1 检查**：已确认 200 条无解样本上 false positive 为 0，但尚未系统比较 N=4/8/16/32 下的 false positive 曲线
 - **单次 seed 评估**：所有结果使用 seed=65，多次评估可提供置信区间

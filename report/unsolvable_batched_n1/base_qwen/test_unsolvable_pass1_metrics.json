@@ -1,0 +1,17 @@
+{
+  "total": 200,
+  "false_positive_rate": 0.0,
+  "pass_at_1": 0.0,
+  "valid_expr_rate": 0.095,
+  "format_rate": 0.15,
+  "mean_reward": 0.07149999999999998,
+  "error_counts": {
+    "missing_answer": 168,
+    "number_mismatch": 5,
+    "arithmetic_error": 19,
+    "illegal_chars": 8
+  },
+  "max_new_tokens": 64,
+  "seed": 65,
+  "batch_size": 16
+}

@@ -164,15 +164,29 @@ Few-shot CoT 能改善合法表达式率，但准确率提升不明显。ToT-sty
 - 它们不作为主要 GRPO 结果展示。
 - 项目原则保持不变：GRPO 训练使用 Hugging Face TRL `GRPOTrainer`，不新增自定义 GRPO/PPO trainer。
 
-## 8. 核心结论
+## 8. 不可解样本检查
+
+根据作业要求，我们补充评估了 `test_unsolvable`，用于检查模型是否会在无解输入上瞎编出能够通过 verifier 的表达式。该集合包含 200 条不可解数字组合，不参与训练。任何 verifier 判定为正确的输出都记为 false positive。
+
+本检查使用 N=1、`max_new_tokens=64` 的 batched 推理，采样参数为 `temperature=0.7`、`top_p=0.9`、`seed=65`。
+
+| 模型 | 样本数 | false positive rate | valid expression rate | format rate | 主要错误类型 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Base Qwen | 200 | **0.00%** | 9.50% | 15.00% | missing_answer(168), arithmetic_error(19), illegal_chars(8), number_mismatch(5) |
+| GRPO v4 | 200 | **0.00%** | 75.00% | 89.00% | arithmetic_error(150), number_mismatch(23), missing_answer(16), illegal_chars(11) |
+
+结果说明：严格 verifier 没有放过无解样本上的错误表达式，Base Qwen 和 GRPO v4 的 false positive 都为 0。GRPO v4 在无解样本上仍明显更会输出格式正确、可执行的表达式，但这些表达式不会被误判为正确答案。
+
+## 9. 核心结论
 
 1. 验证器引导的 Best-of-N 是最主要的性能提升来源，能把很低的单次采样准确率转化为更高的 pass@32。
 2. GRPO v4 相比 Base Qwen 改善了候选质量，在困难题上尤其明显。
 3. 在严格验证器约束下，仅靠 prompt 工程不足以解决 24 点任务。
 4. 高 `N` 下表层格式错误基本消失，剩余挑战是精确算术表达式搜索。
-5. 所有任务五产物均可通过 `scripts/generate_task5_artifacts.py` 从已有结果文件复现。
+5. 不可解样本检查中，Base Qwen 和 GRPO v4 的 verifier false positive 均为 0。
+6. 所有任务五产物均可通过 `scripts/generate_task5_artifacts.py` 从已有结果文件复现；不可解样本补充结果位于 `outputs/eval/unsolvable_batched_n1/`。
 
-## 9. 报告进度
+## 10. 报告进度
 
 目前报告初版已经完成，导出的 PDF 位于 `report/final_report.pdf`。报告基于 typst 撰写，源代码及引用素材位于 `report/final` 文件夹下。
 

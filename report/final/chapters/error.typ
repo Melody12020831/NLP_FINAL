@@ -37,7 +37,7 @@
 }
 
 #figure(
-  image("../../../results/task5/figures/error_type_distribution.png", width: 100%),
+  image("../images/error_type_distribution.png", width: 100%),
   caption: "N=1 与 N=32 下的错误类型分布"
 ) <fig:error-type-distribution>
 

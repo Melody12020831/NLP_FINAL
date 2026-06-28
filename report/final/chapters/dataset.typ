@@ -37,7 +37,7 @@
 
 这种划分方式服务于后续实验中的三个比较维度。`test_id` 反映模型在常规可解组合上的表现；`test_ood` 检查模型面对大数、重复数字和训练分布外组合时的稳定性；`test_hard100` 更强调精确算术搜索能力。由于 `test_hard100` 中的样本更常包含两位数、重复数字或较少解路径，它也成为分析 GRPO v4 是否改善困难题候选质量的关键数据集。
 
-`test_unsolvable` 不参与 GRPO 训练，也不作为可解题 pass@N 主结果表中的核心评估集。保留这一 split 的原因是完整覆盖 24 点任务空间：真实系统不仅需要找到可解题的表达式，也可能需要识别无解输入。考虑到作业要求明确提出需要检查不可解输入上的瞎编行为，最终实验章节补充报告了 `test_unsolvable` 的 false positive rate。
+`test_unsolvable` 不参与 GRPO 训练，也不作为可解题 pass-at-N 主结果表中的核心评估集。保留这一 split 的原因是完整覆盖 24 点任务空间：真实系统不仅需要找到可解题的表达式，也可能需要识别无解输入。考虑到作业要求明确提出需要检查不可解输入上的瞎编行为，最终实验章节补充报告了 `test_unsolvable` 的 false positive rate。
 
 == Prompt Format and Preprocessing
 

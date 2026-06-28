@@ -33,7 +33,7 @@
     | 生成参数 | temperature=0.7，top_p=0.9，max_new_tokens=256，seed=65 |
     | Best-of-N | 每题采样 32 个候选，并用前缀计算 `pass@1/4/8/16/32` |
     | 判分方式 | 统一由 verifier 自动抽取、执行和判定 |
-    | 指标 | `pass@N`，`valid_expr@32`，`format@32`，`mean_reward@32` |
+    | 指标 | `pass-at-N`，`valid_expr@32`，`format@32`，`mean_reward@32` |
   ],
   caption: "主实验评估设置"
 ) <tab:experiment-setup>
@@ -72,7 +72,7 @@ Best-of-N 的计算方式需要特别说明。我们不是为不同 N 独立重�
 - N=32 时 `valid_expr@32` 和 `format@32` 基本达到 100%。这并不意味着模型已经完全掌握 24 点，而是说明验证器可以从候选池中筛掉大量表层错误。换言之，高 N 设置下剩余失败主要不是因为模型不会输出合法格式，而是因为 32 个候选中仍没有任何一个表达式精确等于 24。这一点将在错误分析章节中进一步展开。
 
 #figure(
-  image("../../../results/task5/figures/pass_at_n_curve.png", width: 100%),
+  image("../images/pass_at_n_curve.png", width: 100%),
   caption: "Base Qwen 与 GRPO v4 在不同 N 下的通过率曲线"
 ) <fig:pass-at-n>
 
@@ -110,7 +110,7 @@ Best-of-N 的计算方式需要特别说明。我们不是为不同 N 独立重�
 ToT-style prompt 的结果更能说明问题。Tree-of-Thoughts 的思想适合 24 点这种组合搜索任务，但简单地用自然语言提示模型“尝试分支、回溯和选择”并不足够。在本项目的严格输出格式下，ToT-style prompt 反而降低了合法表达式率：模型更容易输出多步解释、多个候选或带等号的文本，从而触发 `illegal_chars` 或 `number_mismatch`。因此，prompt 工程可以改变输出风格，但不能替代验证器筛选和训练。
 
 #figure(
-  image("../../../results/task5/figures/accuracy_bar.png", width: 100%),
+  image("../images/accuracy_bar.png", width: 100%),
   caption: "Prompt baseline 与主方法的准确率对比"
 ) <fig:accuracy-bar>
 
@@ -153,7 +153,7 @@ v8 和 v9 是最有诊断价值的负结果。CB-GRPO v8 试图让模型从中�
 除了最终准确率，训练过程中的 reward 曲线也提供了重要线索。GRPO v4 训练日志显示，平均 reward 大致在 0.56 到 0.65 之间波动，KL 保持在较小范围内，没有出现明显数值不稳定。与此同时，weighted exact-24 reward 的均值只有约 0.0636，显著低于格式、合法字符和数字使用等中间奖励。
 
 #figure(
-  image("../../../results/task5/figures/reward_curve.png", width: 100%),
+  image("../images/reward_curve.png", width: 100%),
   caption: "GRPO v4 训练过程中的 reward 与 KL 曲线"
 ) <fig:reward-curve>
 
